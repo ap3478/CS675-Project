@@ -1,0 +1,3 @@
+[submodule "cs675_milestone_project"]
+	path = cs675_milestone_project
+	url = https://github.com/av477/cs675_milestone_project.git
