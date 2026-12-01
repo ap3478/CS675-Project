@@ -55,6 +55,32 @@ about 63% weekly turnover) take most of the profit.
 
 Still to come: peer-group clustering (Step 4), the LSTM (Step 7b).
 
+### Child project: `cs675_milestone_project/` (git submodule)
+
+[`cs675_milestone_project/`](https://github.com/av477/cs675_milestone_project) is a separate
+repository linked here as a git submodule. It extends the analysis with:
+
+- **Next-day walk-forward K-fold backtest** of OLS, Ridge, Lasso, logistic regression,
+  Random Forest and LightGBM on 12 price features plus 3 **earnings-release features**.
+- **SEC EDGAR earnings dates** (8-K Item 2.02) for all 232 tickers, timed so after-close
+  releases count from the next trading day.
+- **Earnings event study:** how stocks move around releases, which stocks beat the market
+  most often on earnings days, and whether some quarters are better.
+- **1-, 5- and 10-year price projections** for 10 stocks, with ranges, checked against
+  what actually happened.
+
+See its [README](https://github.com/av477/cs675_milestone_project#readme) for how to run it.
+
+After cloning this repo, fetch the submodule with:
+
+```bash
+git submodule update --init
+```
+
+Or clone both at once with `git clone --recurse-submodules https://github.com/ap3478/CS675-Project.git`.
+To move the link to the submodule's latest commit, run
+`git submodule update --remote cs675_milestone_project`, then commit the change here.
+
 ## 1. Get the data
 
 The dataset is **not** stored in this repo (~255 MB). It's on Kaggle:
