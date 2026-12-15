@@ -36,6 +36,10 @@ about 63% weekly turnover) take most of the profit.
 | `tests/test_no_lookahead.py` | Checks that features use no future data, labels are correct and folds don't overlap |
 | `tests/make_synthetic.py` | Builds a fake dataset with the same columns and quirks, for testing without the real file |
 | `requirements.txt` | Python packages |
+| `ds675_project4.ipynb` / `.py` | **Project 4:** recovering a hidden or noisy daily return from same-day peer returns (sector mean, peer regression, masked denoising autoencoder, noise removal) |
+| `ref/sp500_sectors.csv` | GICS sector of every S&P 500 ticker (used by Project 4; the dataset has no sector column) |
+| `tests/test_project4.py` | Project 4 checks: chronological split, fixed hidden entries, no leakage of hidden values |
+| `docs/project4_results.md` | Project 4 method and results |
 
 ### Sections of the notebook
 
@@ -80,6 +84,37 @@ git submodule update --init
 Or clone both at once with `git clone --recurse-submodules https://github.com/ap3478/CS675-Project.git`.
 To move the link to the submodule's latest commit, run
 `git submodule update --remote cs675_milestone_project`, then commit the change here.
+
+## Project 4 — Recovering missing or noisy returns
+
+**Question:** how well can you recover one stock's daily return when you can observe what its peers did that day?
+
+[`ds675_project4.ipynb`](ds675_project4.ipynb) hides one known return per validation/test day (fixed, saved
+to `p4_cases.csv`), gives every method the other stocks' same-day returns, and scores mean absolute error
+on the hidden entries only. Errors are also broken down by sector and by the size of the hidden return.
+
+| Step | What it does |
+|---|---|
+| 1 | Daily Adj Close returns (Part 1 cleaning), GICS sectors from `ref/sp500_sectors.csv`, year-based train / validation / test split, one hidden entry per day among stocks with at least one observed sector peer |
+| 2 | Baselines: **sector mean** (required), zero, market mean, per-stock beta on the sector mean, ridge regression on all peers |
+| 3 | Masked denoising autoencoder (returns + mask in, all returns out), trained by hiding random entries on training days |
+| 4 | Test MAE with bootstrap intervals vs. sector mean, by sector, by size of the hidden return |
+| 5 | Extension: Gaussian noise on observed returns; leave noisy vs. shrink to zero vs. shrink to sector mean (factors chosen on validation days) vs. a DAE denoiser |
+
+Run it like Part 1 (same CSV lookup). On Kaggle or Colab, also upload `ref/sp500_sectors.csv` next to the
+notebook. Without it, sectors are inferred from return correlations. With no CSV at all (or `SIMULATE=1`), it
+runs on a built-in simulated market with known sectors. Full run: about 5 minutes on a CPU.
+
+```bash
+SP500_CSV=data/<file>.csv OUT_DIR=results MPLBACKEND=Agg python ds675_project4.py
+python tests/test_project4.py        # ~15 s on the simulated market; expected last line: ALL CHECKS PASSED
+```
+
+Outputs: `p4_cases.csv` (the fixed hidden entries), `p4_test_predictions.csv`, `p4_summary.csv`,
+`p4_by_sector.csv`, `p4_by_size.csv`, `p4_noise_summary.csv` and two charts. To score another model (e.g.
+from the course starter notebook) on exactly the same entries, use `p4_cases.csv`. To make this notebook use
+cases from elsewhere, set `P4_CASES_CSV` to a file with `date,ticker` columns.
+Method details and results so far (simulated market): [`docs/project4_results.md`](docs/project4_results.md).
 
 ## 1. Get the data
 
