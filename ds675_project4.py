@@ -703,3 +703,76 @@ plt.tight_layout()
 plt.savefig(os.path.join(OUT_DIR, "p4_mae_by_size_and_sector.png"), dpi=120)
 plt.show()
 
+# %% [markdown]
+# ## Step 5 — Extension: removing Gaussian noise
+#
+# For each noise level `k`, every observed return on validation and test days gets independent noise
+# `N(0, (k × sd_i)²)`, where `sd_i` is the stock's training-period standard deviation. The goal is to
+# recover the original observations; MAE is over all observed entries on test days. The noise draws are
+# fixed per level, so every method sees the same noisy matrix.
+#
+# * **leave noisy:** use the noisy value as is.
+# * **shrink to zero:** `c × noisy`, one `c` chosen on validation days. In theory `c ≈ 1 / (1 + k²)`.
+# * **shrink to sector:** `c × noisy + (1 − c) × (noisy sector mean of the others)`, `c` chosen on
+#   validation days. Uses the peers, like the imputation baselines.
+# * **DAE denoiser:** the Step 3 network with a skip term, trained on noisy training days to output the
+#   clean values (fresh noise each batch); early stopping on validation days.
+
+# %%
+def noisy_copy(R_np, k, seed):
+    rng = np.random.default_rng(seed)
+    return R_np + rng.standard_normal(R_np.shape) * (k * SD)
+
+
+def mae_all(P, rows):
+    t = R_np[rows]
+    ok = ~np.isnan(t)
+    return float(np.mean(np.abs(P[rows][ok] - t[ok])))
+
+
+t0 = time.time()
+noise_rows = []
+for k in NOISE_LEVELS:
+    Xn = noisy_copy(R_np, k, RANDOM_SEED + int(100 * k))
+    sec_n = loo_group_mean(Xn, SEC_CODE)
+    sec_n = np.where(np.isnan(sec_n), 0.0, sec_n)
+    c0 = min(SHRINK_GRID, key=lambda c: mae_all(c * Xn, IS["val"]))
+    c1 = min(SHRINK_GRID, key=lambda c: mae_all(c * Xn + (1 - c) * sec_n, IS["val"]))
+    print(f"noise k={k}: shrink-to-zero c={c0} (theory {1 / (1 + k * k):.2f}), shrink-to-sector c={c1}")
+    dens = [train_dae(R_TRAIN_ROWS, lambda ms: mae_all(dae_predict(ms, Xn), IS["val"]), mode="denoise",
+                      noise_k=k, seed=RANDOM_SEED + 10 + s) for s in range(DAE_SEEDS)]
+    preds = {"leave_noisy": Xn, "shrink_zero": c0 * Xn, "shrink_sector": c1 * Xn + (1 - c1) * sec_n,
+             "dae_denoiser": dae_predict(dens, Xn)}
+    for name, P in preds.items():
+        noise_rows.append({"noise_k": k, "method": name, "MAE_pct": 100 * mae_all(P, IS["test"]),
+                           "shrink_c": {"shrink_zero": c0, "shrink_sector": c1}.get(name, np.nan)})
+NOISE = pd.DataFrame(noise_rows)
+NOISE_WIDE = NOISE.pivot(index="noise_k", columns="method", values="MAE_pct")[
+    ["leave_noisy", "shrink_zero", "shrink_sector", "dae_denoiser"]]
+NOISE_WIDE["dae_vs_shrink_zero_pct"] = 100 * (NOISE_WIDE["dae_denoiser"] / NOISE_WIDE["shrink_zero"] - 1)
+NOISE.round(4).to_csv(os.path.join(OUT_DIR, "p4_noise_summary.csv"), index=False)
+print(f"({time.time() - t0:.1f}s)")
+NOISE_WIDE.round(4)
+
+# %%
+ax = NOISE_WIDE[["leave_noisy", "shrink_zero", "shrink_sector", "dae_denoiser"]].plot(marker="o", figsize=(7, 4.5))
+ax.set_xlabel("noise sd (multiple of each stock's sd)")
+ax.set_ylabel("MAE vs. original returns (percentage points)")
+ax.set_title("Recovering returns from noisy observations (test days)")
+plt.tight_layout()
+plt.savefig(os.path.join(OUT_DIR, "p4_noise.png"), dpi=120)
+plt.show()
+
+# %% [markdown]
+# ## Summary
+
+# %%
+best = SUMMARY["MAE_pct"].idxmin()
+print(f"Hidden-return recovery, {len(TEST_CASES):,} test cases "
+      f"({DATES[IS['test']].min().date()} to {DATES[IS['test']].max().date()}):")
+for k in NAMES:
+    r = SUMMARY.loc[k]
+    print(f"  {k:12s} MAE {r['MAE_pct']:.3f}%   vs sector mean {r['vs_sector_mean_pct']:+.1f}% "
+          f"[{r['ci_low_pct']:+.1f}, {r['ci_high_pct']:+.1f}]")
+print(f"Best: {best}. Noise removal (MAE %, by noise level):")
+print(NOISE_WIDE.round(3).to_string())
