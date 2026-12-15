@@ -373,3 +373,129 @@ def mae(P, cases):
 MU = np.nanmean(R_np[IS["train"]], axis=0)
 SD = np.nanstd(R_np[IS["train"]], axis=0)
 
+# %% [markdown]
+# ## Step 2 — Baselines: sector mean and peer regression
+#
+# Every method has a `predict(X)` that takes the visible matrix (NaN = hidden or not trading) and returns a
+# full matrix of estimates. A hidden entry is NaN in `X`, so a "leave-one-out" sector average of `X` is
+# automatically the average of the *other* observed sector peers.
+#
+# * **zero:** predict 0 (a sanity floor).
+# * **market mean:** average same-day return of all other observed stocks.
+# * **sector mean (the required baseline):** average same-day return of the other observed stocks in the
+#   same sector.
+# * **sector beta:** per stock, `a + b × (sector mean of the others)`, fitted by least squares on training
+#   dates. Allows high- and low-beta members of a sector.
+# * **peer ridge:** per stock, ridge regression on the standardised same-day returns of every other stock
+#   (missing = 0), fitted on training dates. The penalty is chosen on the validation cases.
+
+# %%
+def loo_group_mean(X, codes):
+    """For each entry, the mean of the other observed entries in its group that day."""
+    obs = ~np.isnan(X)
+    Xf = np.where(obs, X, 0.0)
+    n_g = codes.max() + 1
+    S = np.zeros((X.shape[0], n_g))
+    C = np.zeros((X.shape[0], n_g))
+    for g in range(n_g):
+        cols = codes == g
+        S[:, g] = Xf[:, cols].sum(axis=1)
+        C[:, g] = obs[:, cols].sum(axis=1)
+    S, C = S[:, codes], C[:, codes]
+    S_other, C_other = S - Xf, C - obs
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(C_other > 0, S_other / C_other, np.nan)
+
+
+class Zero:
+    name = "zero"
+
+    def predict(self, X):
+        return np.zeros_like(X)
+
+
+class MarketMean:
+    name = "market_mean"
+
+    def predict(self, X):
+        return loo_group_mean(X, np.zeros(X.shape[1], dtype=int))
+
+
+class SectorMean:
+    name = "sector_mean"
+
+    def __init__(self, sec_code):
+        self.sec_code = sec_code
+
+    def predict(self, X):
+        return loo_group_mean(X, self.sec_code)
+
+
+class SectorBeta:
+    name = "sector_beta"
+
+    def __init__(self, sec_code):
+        self.sec_code = sec_code
+
+    def fit(self, R_train):
+        x_all = loo_group_mean(R_train, self.sec_code)
+        n = R_train.shape[1]
+        self.a, self.b = np.zeros(n), np.ones(n)
+        for i in range(n):
+            ok = ~np.isnan(R_train[:, i]) & ~np.isnan(x_all[:, i])
+            if ok.sum() >= 60:
+                self.b[i], self.a[i] = np.polyfit(x_all[ok, i], R_train[ok, i], 1)
+        return self
+
+    def predict(self, X):
+        return self.a + self.b * loo_group_mean(X, self.sec_code)
+
+
+class PeerRidge:
+    """r_i = mu_i + sd_i * (c_i + sum_j w_ij z_j), w_ii = 0, z = standardised returns with missing -> 0."""
+    name = "peer_ridge"
+
+    def __init__(self, mu, sd, alphas=RIDGE_ALPHAS):
+        self.mu, self.sd, self.alphas = mu, sd, alphas
+
+    def _z(self, X):
+        return np.nan_to_num((X - self.mu) / self.sd, nan=0.0)
+
+    def fit(self, R_train):
+        Z, obs = self._z(R_train), ~np.isnan(R_train)
+        n = Z.shape[1]
+        self.W = {a: np.zeros((n, n)) for a in self.alphas}
+        self.c = {a: np.zeros(n) for a in self.alphas}
+        for i in range(n):
+            rows = obs[:, i]
+            others = np.flatnonzero(np.arange(n) != i)
+            A, y = Z[rows][:, others], Z[rows, i]
+            A_mean, y_mean = A.mean(axis=0), y.mean()
+            Ac, yc = A - A_mean, y - y_mean
+            evals, evecs = np.linalg.eigh(Ac.T @ Ac)
+            proj = evecs.T @ (Ac.T @ yc)
+            for a in self.alphas:
+                w = evecs @ (proj / (evals + a * len(y)))
+                self.W[a][others, i] = w
+                self.c[a][i] = y_mean - A_mean @ w
+        self.alpha = self.alphas[0]
+        return self
+
+    def predict(self, X, alpha=None):
+        a = self.alpha if alpha is None else alpha
+        return self.mu + self.sd * (self.c[a] + self._z(X) @ self.W[a])
+
+
+# %%
+t0 = time.time()
+R_TRAIN = np.where(IS["train"][:, None], R_np, np.nan)       # training rows only, other rows blank
+METHODS = {"zero": Zero(), "market_mean": MarketMean(), "sector_mean": SectorMean(SEC_CODE),
+           "sector_beta": SectorBeta(SEC_CODE).fit(R_TRAIN[IS["train"]]),
+           "peer_ridge": PeerRidge(MU, SD).fit(R_TRAIN[IS["train"]])}
+ridge_val = {a: mae(METHODS["peer_ridge"].predict(X_VAL, a), VAL_CASES) for a in RIDGE_ALPHAS}
+METHODS["peer_ridge"].alpha = min(ridge_val, key=ridge_val.get)
+print("peer ridge validation MAE by alpha:", {a: round(v, 5) for a, v in ridge_val.items()},
+      "-> alpha =", METHODS["peer_ridge"].alpha)
+print("validation MAE:", {k: round(mae(m.predict(X_VAL), VAL_CASES), 5) for k, m in METHODS.items()},
+      f"({time.time() - t0:.1f}s)")
+
