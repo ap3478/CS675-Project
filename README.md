@@ -114,7 +114,10 @@ Outputs: `p4_cases.csv` (the fixed hidden entries), `p4_test_predictions.csv`, `
 `p4_by_sector.csv`, `p4_by_size.csv`, `p4_noise_summary.csv` and two charts. To score another model (e.g.
 from the course starter notebook) on exactly the same entries, use `p4_cases.csv`. To make this notebook use
 cases from elsewhere, set `P4_CASES_CSV` to a file with `date,ticker` columns.
-Method details and results so far (simulated market): [`docs/project4_results.md`](docs/project4_results.md).
+**Result (real data, test 2019–2026, 1,925 hidden returns):** sector mean MAE 1.067%; ridge regression on all
+peers 0.998% (−6.5% vs. sector mean); masked autoencoder 1.022% (−4.2%); guessing zero 1.425%. In the
+noise extension the denoising autoencoder beats shrinkage at every noise level (15–22% lower error than
+shrinking toward zero). Full write-up: [`docs/project4_results.md`](docs/project4_results.md).
 
 ## 1. Get the data
 
