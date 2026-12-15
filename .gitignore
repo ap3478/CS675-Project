@@ -2,6 +2,7 @@
 data/
 results/
 *.csv
+!ref/*.csv
 *.csv.gz
 *.parquet
 *.zip
