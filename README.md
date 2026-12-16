@@ -44,6 +44,10 @@ about 63% weekly turnover) take most of the profit.
 | `Experiment3_GroupStocks/Experiment3_results.md` | Experiment 3 method and results |
 | `Experiment3_GroupStocks/03-stock-groups*.ipynb` | Course starter and worked reference notebooks that Experiment 3 is built from |
 | `runs/ds675_experiment3_run_2026-12-16.ipynb` | Experiment 3 run on the real data, **with all outputs** |
+| `Experiment2_FactorReconstruction/ds675_experiment2.ipynb` / `.py` | **Experiment 2:** how many factors reconstruct a new day of returns for 100 stocks; PCA vs. ReLU, tanh and linear autoencoders |
+| `Experiment2_FactorReconstruction/Experiment2.md` / `Experiment2_results.pdf` | Experiment 2 overview, how to run, and a two-page results write-up |
+| `runs/ds675_experiment2_run_2026-12-16.ipynb` | Experiment 2 run on the real data, **with all outputs** |
+| `tests/make_synthetic_factors.py` | Synthetic prices with a known factor structure (market + sectors), for testing Experiment 2 |
 
 ### Sections of the notebook
 
@@ -122,6 +126,37 @@ cases from elsewhere, set `P4_CASES_CSV` to a file with `date,ticker` columns.
 peers 0.998% (−6.5% vs. sector mean); masked autoencoder 1.022% (−4.2%); guessing zero 1.425%. In the
 noise extension the denoising autoencoder beats shrinkage at every noise level (15–22% lower error than
 shrinking toward zero). Full write-up: [`docs/project4_results.md`](docs/project4_results.md).
+
+## Experiment 2 — How many factors does a day of returns need?
+
+**Question:** how accurately can a few factors reconstruct a new day of returns for 100 stocks, and does a
+nonlinear model (an autoencoder) improve on a linear one (PCA)?
+
+[`Experiment2_FactorReconstruction/ds675_experiment2.ipynb`](Experiment2_FactorReconstruction/ds675_experiment2.ipynb)
+uses 100 stocks with complete history 2010–2026, balanced across sectors; trains on 2010–2018 (2019 only stops
+autoencoder training) and reconstructs 2020–2026 days, each stock standardised with its training mean and SD.
+It compares PCA with ReLU and tanh autoencoders (100 → 64 → k → 64 → 100) at k = 3, 5, 10 (plus 1, 2, 15, 20),
+with a linear autoencoder as a fairness check, then breaks the gap down by sector, stock, year and day.
+
+```bash
+SP500_CSV=data/<file>.csv OUT_DIR=results MPLBACKEND=Agg python Experiment2_FactorReconstruction/ds675_experiment2.py
+python tests/make_synthetic_factors.py data/syn_factors.csv   # synthetic data with a known linear factor structure
+```
+
+About 10 minutes on a CPU (autoencoder training). Outputs: `ae_vs_pca_summary.csv`, `ae_vs_pca_results_by_seed.csv`,
+`ae_vs_pca_by_sector.csv`, `ae_vs_pca_by_year.csv`, `ae_vs_pca_stocks.csv`, `ae_vs_pca_test_mse.png`,
+`ae_vs_pca_where.png`.
+
+**Result (real data, 100 stocks, test 2020–2026):**
+- **A few factors go a long way.** 3 factors rebuild 47% of a new day's movement, 5 rebuild 51% and 10 rebuild
+  57%, almost the same as on the training years.
+- **Nonlinearity does not help.** The ReLU autoencoder is 2–7% worse than PCA at every k, the tanh version
+  13–21% worse; the linear autoencoder matches PCA, so the comparison is fair.
+- **Not driven by one sector or period:** worse in 8 of 10 sectors and all 7 test years, most of all in the 2020
+  crash and on shock days.
+
+Full write-up: [`Experiment2_FactorReconstruction/Experiment2.md`](Experiment2_FactorReconstruction/Experiment2.md)
+and [`Experiment2_results.pdf`](Experiment2_FactorReconstruction/Experiment2_results.pdf).
 
 ## Experiment 3 — Finding groups of stocks
 
