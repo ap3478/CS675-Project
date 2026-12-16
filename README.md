@@ -8,6 +8,27 @@ Each stock on each day gets the label `1` if its 5-day forward return (Adj Close
 median across all stocks, else `0`. About half the stocks are `1` every day, so random guessing scores 50%
 and anything reliably above that is real skill.
 
+## Final presentation and report
+
+- **Presentation (15 slides):** [`docs/final/DS675_Final_Presentation.pdf`](docs/final/DS675_Final_Presentation.pdf),
+  with [speaker notes](docs/final/DS675_Final_Presentation_notes.md)
+- **Final analysis report:** [`docs/final/DS675_Final_Report.pdf`](docs/final/DS675_Final_Report.pdf)
+  (also as [Markdown](docs/final/DS675_Final_Report.md)): all five studies, what they agree on, limitations,
+  and a review of this repository
+
+## Experiments and notebooks
+
+| Study | Question | Notebook (no outputs) | Script | Run with outputs | Write-up |
+|---|---|---|---|---|---|
+| Part 1 | Will a stock beat the median stock over 5 days? | [`ds675_part1.ipynb`](ds675_part1.ipynb) | [`ds675_part1.py`](ds675_part1.py) | [Kaggle run, 23 Nov 2026](runs/ds675_part1_kaggle_run_2026-11-23.ipynb) | [`docs/part1_results.md`](docs/part1_results.md) ([PDF](docs/part1_results.pdf)) |
+| Experiment 2 | How many factors rebuild a day of returns? PCA vs autoencoders | [`ds675_experiment2.ipynb`](Experiment2_FactorReconstruction/ds675_experiment2.ipynb) | [`ds675_experiment2.py`](Experiment2_FactorReconstruction/ds675_experiment2.py) | [Kaggle run, 16 Dec 2026](runs/ds675_experiment2_run_2026-12-16.ipynb) | [`Experiment2.md`](Experiment2_FactorReconstruction/Experiment2.md) ([PDF](Experiment2_FactorReconstruction/Experiment2_results.pdf)) |
+| Experiment 3 | Do similar stocks fall into familiar sectors? | [`ds675_experiment3.ipynb`](Experiment3_GroupStocks/ds675_experiment3.ipynb) | [`ds675_experiment3.py`](Experiment3_GroupStocks/ds675_experiment3.py) | [Run, 16 Dec 2026](runs/ds675_experiment3_run_2026-12-16.ipynb) | [`Experiment3.md`](Experiment3_GroupStocks/Experiment3.md), [`Experiment3_results.md`](Experiment3_GroupStocks/Experiment3_results.md) |
+| Project 4 | Can same-day peers recover a hidden or noisy return? | [`ds675_project4.ipynb`](ds675_project4.ipynb) | [`ds675_project4.py`](ds675_project4.py) | – | [`docs/project4_results.md`](docs/project4_results.md) |
+| Milestone project | Next-day ranking with earnings data, side studies, web app | [submodule `cs675_milestone_project`](https://github.com/av477/cs675_milestone_project) | | | its `README.md` and `results/*/FINDINGS.md` |
+
+Experiment 3 also has the step-by-step notebooks [`03-stock-groups.ipynb`](Experiment3_GroupStocks/03-stock-groups.ipynb)
+and [`03-stock-groups-worked.ipynb`](Experiment3_GroupStocks/03-stock-groups-worked.ipynb).
+
 ## Results so far (Kaggle run, 23 November 2026)
 
 | Model | AUC | Mean IC | Years IC > 0 | Long-short after costs |
