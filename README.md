@@ -37,9 +37,13 @@ about 63% weekly turnover) take most of the profit.
 | `tests/make_synthetic.py` | Builds a fake dataset with the same columns and quirks, for testing without the real file |
 | `requirements.txt` | Python packages |
 | `ds675_project4.ipynb` / `.py` | **Project 4:** recovering a hidden or noisy daily return from same-day peer returns (sector mean, peer regression, masked denoising autoencoder, noise removal) |
-| `ref/sp500_sectors.csv` | GICS sector of every S&P 500 ticker (used by Project 4; the dataset has no sector column) |
+| `ref/sp500_sectors.csv` | GICS sector of every S&P 500 ticker (used by Project 4 and Experiment 3; the dataset has no sector column) |
 | `tests/test_project4.py` | Project 4 checks: chronological split, fixed hidden entries, no leakage of hidden values |
 | `docs/project4_results.md` | Project 4 method and results |
+| `Experiment3_GroupStocks/ds675_experiment3.ipynb` / `.py` | **Experiment 3:** finding groups of stocks from return histories (correlation hierarchy vs. four-bit encoder), scored against GICS sectors |
+| `Experiment3_GroupStocks/Experiment3_results.md` | Experiment 3 method and results |
+| `Experiment3_GroupStocks/03-stock-groups*.ipynb` | Course starter and worked reference notebooks that Experiment 3 is built from |
+| `runs/ds675_experiment3_run_2026-12-16.ipynb` | Experiment 3 run on the real data, **with all outputs** |
 
 ### Sections of the notebook
 
@@ -118,6 +122,42 @@ cases from elsewhere, set `P4_CASES_CSV` to a file with `date,ticker` columns.
 peers 0.998% (−6.5% vs. sector mean); masked autoencoder 1.022% (−4.2%); guessing zero 1.425%. In the
 noise extension the denoising autoencoder beats shrinkage at every noise level (15–22% lower error than
 shrinking toward zero). Full write-up: [`docs/project4_results.md`](docs/project4_results.md).
+
+## Experiment 3 — Finding groups of stocks
+
+**Question:** do stocks with similar return histories fall into familiar sectors? Which pairs from different
+sectors keep moving together?
+
+[`Experiment3_GroupStocks/ds675_experiment3.ipynb`](Experiment3_GroupStocks/ds675_experiment3.ipynb) builds on
+the course's worked reference. It forms groups from 100 days of daily returns in two ways: a correlation
+hierarchy (distance 1 − correlation, average linkage) and a four-bit encoder (an autoencoder with 4 hidden
+units, each split at its median, giving up to 16 groups). The two are compared at the same number of groups.
+Sectors come from `ref/sp500_sectors.csv` and are used only for scoring.
+
+| Step | What it does |
+|---|---|
+| 1–2 | Part 1 cleaning, one return column per ticker, GICS sectors; each formation window keeps the stocks with every return observed |
+| 3 | Starter's 60 / 20 / 20 date split; formation = last 100 training days, scored on the first 100 validation and test days |
+| 4 | Sector match (adjusted Rand index, purity), plus the cross-sector pairs that share a group and their later correlation against all cross-sector and all same-sector pairs |
+| 5 | Sensitivity: 10 encoder seeds, 60 / 100 / 250-day windows, and a new formation window each year from 2000 to 2024 |
+
+```bash
+SP500_CSV=data/<file>.csv OUT_DIR=results MPLBACKEND=Agg python Experiment3_GroupStocks/ds675_experiment3.py
+```
+
+About 15 seconds on a CPU. It needs `scipy`, which scikit-learn installs. On Kaggle or Colab, upload
+`ref/sp500_sectors.csv` next to the notebook. Outputs: `e3_main_scores.csv`, `e3_cross_sector_pairs.csv`,
+`e3_sector_combinations.csv`, `e3_seed_sensitivity.csv`, `e3_window_sensitivity.csv`, `e3_rolling.csv` and
+`e3_rolling.png`.
+
+**Result (real data, 222 stocks, 25 yearly formation windows):**
+- **Sectors matter, but the groups only weakly recover them.** Same-sector pairs stay more correlated than
+  cross-sector pairs (0.42 vs. 0.30 one year later). Agreement with GICS sectors (adjusted Rand index, where
+  0 is chance and 1 is groups identical to sectors) averages 0.12 for the encoder and 0.08 for the hierarchy.
+- **Persistent cross-sector pairs** are mainly Financials with Industrials (e.g. GE with PRU, C, BAC, GS and
+  MS). They stay more correlated than a typical cross-sector pair in nearly every year, by about 0.03.
+
+Full write-up: [`Experiment3_GroupStocks/Experiment3_results.md`](Experiment3_GroupStocks/Experiment3_results.md).
 
 ## 1. Get the data
 
